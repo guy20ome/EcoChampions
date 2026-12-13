@@ -14,6 +14,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   ACCESS_TOKEN_TTL: z.coerce.number().default(900),
   REFRESH_TOKEN_TTL: z.coerce.number().default(60 * 60 * 24 * 30),
+  RESET_TOKEN_TTL: z.coerce.number().default(3600),  // 1 hour
 });
 
 const parsed = envSchema.safeParse(process.env);
