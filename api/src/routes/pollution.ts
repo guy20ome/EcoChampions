@@ -9,6 +9,7 @@ import {
   REQUIRED_COMBINED_INDICATORS,
   shouldCreateFirstReport,
 } from '../services/domainRules.js';
+import { updateStreak, handleFirstReport, handleSignificantImprovement } from '../services/streakBadgeService.js';
 
 const logSchema = z.object({
   indicator_id: z.number().int().positive(),
@@ -82,6 +83,29 @@ const pollutionRoutes: FastifyPluginAsync = async (app) => {
     } catch (e) {
       // Don't block logging if explanation detection fails
       console.error('Explanation detection error:', e);
+    }
+
+    // Update user streak after each log
+    await updateStreak(userId, log_year, log_month);
+
+    // Award first_report badge when the event detection flagged a first report
+    const [firstRows] = await pool.execute<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) AS cnt FROM pollution_logs WHERE user_id = :uid`,
+      { uid: userId },
+    );
+    const totalLogs = Number(firstRows[0].cnt);
+    if (totalLogs <= 1) {
+      await handleFirstReport(userId);
+    }
+    
+    // Award significant_improvement badge if this log triggered a significant change
+    try {
+      const { required: sigRequired, event_code: sigCode } = await detectExplanationEvent(userId, indicator_id, log_year, log_month);
+      if (sigRequired && sigCode && (sigCode === 'significant_increase' || sigCode === 'significant_decrease')) {
+        await handleSignificantImprovement(userId);
+      }
+    } catch (e) {
+      // Don't block logging if detection fails
     }
 
     // Rebuild this period's rankings in MariaDB, then mirror to Redis.
@@ -174,6 +198,10 @@ const pollutionRoutes: FastifyPluginAsync = async (app) => {
                 { uid: userId, etid: eventTypeId, iid: entry.indicator_id, y: log_year, m: log_month, c: '' },
               );
             }
+            // Award badge for significant change
+            if (event_code === 'significant_increase' || event_code === 'significant_decrease') {
+              await handleSignificantImprovement(userId);
+            }
           }
         }
       } catch (e) {
@@ -183,6 +211,9 @@ const pollutionRoutes: FastifyPluginAsync = async (app) => {
 
     // Rebuild combined rankings for this period
     await rebuildAndCacheCombinedRankings(log_year, log_month);
+
+    // Update user streak after each log (once per bulk submission, not per entry)
+    await updateStreak(userId, log_year, log_month);
 
     return reply.code(201).send({ ok: true, count: entries.length });
   });

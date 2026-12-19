@@ -8,6 +8,8 @@ export interface User {
   country_name: string | null;
   city_id: number | null;
   city_name: string | null;
+  streak: number;
+  badge_codes: string[];
 }
 
 export interface AuthResponse {

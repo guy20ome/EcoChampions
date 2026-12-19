@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { EventExplanation, Indicator, PollutionLog } from '../api/types';
@@ -11,6 +12,7 @@ interface HistoryPeriod {
 }
 
 export function Dashboard() {
+  const { user } = useAuth();
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   const [historyData, setHistoryData] = useState<HistoryPeriod[]>([]);
   const [explanations, setExplanations] = useState<EventExplanation[]>([]);
@@ -148,6 +150,84 @@ export function Dashboard() {
 
   return (
     <div style={{ maxWidth: 1200, margin: '2rem auto' }}>
+      {/* Streak & Badges */}
+      {user && (
+        <div style={{
+          marginTop: 24,
+          padding: 16,
+          background: '#f0fdf4',
+          border: '1px solid #cce5ff',
+          borderRadius: 8,
+          boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+          textAlign: 'center'
+        }}>
+          <h2 style={{ margin: '0 0 16px', fontSize: 18, color: '#2d3748' }}>Your Progress</h2>
+
+          {/* Streak Display */}
+          <div style={{
+            margin: '8px 0',
+            padding: '8px',
+            background: '#e6f7ff',
+            borderRadius: 6,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8
+          }}>
+            <span style={{
+              fontSize: 28,
+              fontWeight: 700,
+              color: '#16a085'
+            }}>{user.streak}</span>
+            <span style={{
+              color: '#38a169',
+              fontSize: 14,
+              marginTop: 2
+            }}>
+              {user.streak === 1 ? 'Month' : 'Months'} in a row
+            </span>
+          </div>
+
+          {/* Badges Display */}
+          {user.badge_codes && user.badge_codes.length > 0 && (
+            <div style={{
+              marginTop: 16,
+              padding: 12,
+              background: '#e8f5e9',
+              border: '1px solid #c8e6c9',
+              borderRadius: 6,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8
+            }}>
+              {user.badge_codes.map((code) => (
+                <div key={code} style={{
+                  padding: 6,
+                  background: '#f1f8e9',
+                  borderRadius: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}>
+                  <img
+                    src={`/icons/${code}.svg`}
+                    alt={code}
+                    style={{ width: 24, height: 24 }}
+                  />
+                  <span style={{
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: '#2d3748'
+                  }}>
+                    {code.replace('_', ' ')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Trends Chart and Community Wall - Two Column Layout */}
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40, color: '#666' }}>
